@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Portable agentic workflows and shared skills used by OpenShift's Assisted Installer Team",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "plugins": [
     {

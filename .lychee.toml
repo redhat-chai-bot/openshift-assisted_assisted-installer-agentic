@@ -1,2 +1,7 @@
 offline = false
 no_progress = true
+# GitHub rate-limits unauthenticated link checks (503/429); those responses
+# mean "throttled", not "broken link". Real failures (404 etc.) still fail.
+# Note: setting `accept` replaces lychee's default success codes, so they are
+# restated here.
+accept = ["200", "201", "202", "203", "204", "429", "503"]
