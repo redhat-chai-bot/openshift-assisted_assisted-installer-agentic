@@ -1,32 +1,40 @@
 # Follow-up flow
 
-A morning run opens PRs whose CI will not finish during the run. After posting the
-report, schedule a check-back for every PR opened or still open: every two to three
-hours until the PR is merged or closed. Follow-ups report state changes only; never
-repost an unchanged status.
+When the active harness provides a scheduler, schedule a check-back for every open PR
+every two to three hours until it is merged or closed. Otherwise, return each open PR
+and its next check-back time so a later run can resume. Reconstruct the PR list from
+Jira links/comments and GitHub search on each run; do not depend on local state or
+`cves.yaml`. Report state changes only.
 
 ## Each check-back
 
-Fetch the PR state and its CI status, then act:
+Read the PR state, review status, labels, and CI checks through the host's GitHub
+integration, then act:
 
-- Merged: verify the linked Jira ticket closed — the tool's monitor phase does this
-  for tracked records; run it if the ticket is still open. Post a final one-line
-  note and stop following this PR.
-- Closed unmerged: post a final note with the close reason and return the CVE to the
-  next morning run for reclassification.
-- CI failed: comment `/retest` on the PR. Respect the tool's attempt cap for
-  tool-made PRs; for hand-made PRs, track attempts yourself and stop retesting after
-  ten failures, then report the PR as needing investigation.
-- Needs rebase: run the tool's monitor phase, which rebases tracked PRs, or rebase
-  directly for hand-made PRs.
-- CI green but unmerged: apply the merge labels the tool's label rules prescribe; if
-  labels are already set, the PR is waiting on merge automation or a human review.
-- Green, labeled, and idle for more than a day: escalate in the channel — name the
-  repository, the PR, and the reviewers or owning team, and ask for the missing
-  review or approval.
+- Merged: verify the merged diff fixes the reported CVEs. Close the Jira ticket with
+  the available Jira capability only after all CVEs associated with it are resolved.
+  Add the merged PR link to the closure comment, deliver a final update through the
+  configured reporting capability or return it, and stop following the PR.
+- Closed unmerged: leave the Jira ticket open, record the close reason, deliver a
+  final update or return it, and include the CVE in the next scan. If the ticket was
+  closed without a merged fix, reopen it with an explanatory comment using the Jira
+  capability.
+- CI failed: check whether a `/retest` comment was already added for that failed run.
+  If not, comment `/retest` on the PR using the GitHub integration or `gh pr comment`
+  with the environment's authenticated session. Stop after ten unsuccessful retest
+  attempts and report the PR as needing investigation.
+- Needs rebase: rebase the work branch against the configured upstream base, validate
+  it again, and push the update only to the active identity's fork. If it cannot be
+  rebased safely, leave it open and report the blocker.
+- CI green but unmerged: report the PR through the configured channel or return it to
+  the caller, asking the team to add required `approved` and `lgtm` labels. Never add,
+  remove, or modify labels. Do not merge the PR.
+- Green, labeled, and idle for more than a day: report the PR and owning team through
+  the configured channel or return the escalation; do not change labels or merge it.
 
 ## Limits
 
-Do not merge PRs yourself; merging belongs to the repositories' label automation. Do
-not retest beyond the attempt cap. Do not resolve a review thread or a requested
-decision on the team's behalf; surface it and wait.
+Do not push to an upstream repository, merge a PR, or mutate labels. Do not repeat
+`/retest` for the same failed run or exceed the attempt limit. Surface unresolved
+review requests and ambiguous Jira state instead of changing them on the team's
+behalf.

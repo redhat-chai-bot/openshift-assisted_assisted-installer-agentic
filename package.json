@@ -1,6 +1,6 @@
 {
   "name": "assisted-installer-agentic",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Portable, reusable agentic workflows and shared skills for local coding harnesses and hosted agent platforms.",
   "license": "MIT",
   "private": true,
