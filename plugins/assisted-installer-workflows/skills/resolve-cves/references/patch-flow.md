@@ -25,6 +25,44 @@ for the target. Do not invent passing results: if required checks fail, diagnose
 fix them or stop that record. If the vulnerability has no defensible fix, leave its
 Jira ticket open and request a team decision rather than making a speculative change.
 
+### Skipper setup for post-patch commands
+
+When the target repository contains a `skipper.yaml` file and the configured
+`post_patch_commands` use `skipper` (for example `skipper make generate`), install
+skipper and configure it for the workspace container runtime before running those
+commands:
+
+1. Install skipper with `pip install strato-skipper` if it is not already available.
+2. The workspace provides Podman. Set `SKIPPER_RUNTIME=podman` so skipper uses it
+   instead of Docker.
+3. Use the repository's `skipper.yaml` configuration as-is; do not modify build
+   image references or volume mounts.
+4. Run the configured `post_patch_commands` through skipper. If skipper setup fails
+   (installation error, missing runtime, image pull failure), log the failure and
+   fall back to the minimum build verification below instead of skipping validation
+   entirely.
+
+### Minimum build verification
+
+After running `post_patch_commands`, or when they cannot be set up, always run
+`go build ./...` in every Go module directory that was modified by the patch. This
+catches transitive dependency breakage — such as a bumped module removing a package
+that other modules import — that `go mod tidy` alone does not surface.
+
+For repositories with multiple `go.mod` files (for example `assisted-service` with
+`api/`, `client/`, `models/`), verify each modified submodule independently:
+
+1. Identify every directory containing a `go.mod` whose `go.sum` or dependency tree
+   changed as a result of the patch.
+2. Run `go build ./...` from each such directory.
+3. If any module fails to build, diagnose whether the failure is caused by the
+   patch's dependency change. A common case is a transitive dependency removing or
+   renaming a package. When the fix is to pin or replace the transitive dependency,
+   apply the correction across all affected modules and rerun `go mod tidy` and
+   `go build ./...` in each one.
+4. Do not declare the patch validated until every modified module builds
+   successfully.
+
 ## Push to the active identity's fork and open the PR
 
 Identify the GitHub identity available to the active harness. Use its fork of the
