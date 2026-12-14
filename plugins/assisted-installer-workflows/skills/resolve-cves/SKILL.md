@@ -108,8 +108,10 @@ add, remove, or modify labels.
 
 Within the configured scope, this workflow is authorized to patch verified CVEs,
 push branches to forks owned by the active harness's authenticated GitHub identity,
-open PRs, add Jira PR links/comments, comment `/retest`, and close Jira tickets after
-the verification above. These actions do not need per-PR approval. The team's
+open PRs, add Jira PR links/comments, comment `/retest`, close Jira tickets after
+the verification above, and clear the Blocked flag and BlockedReason custom fields on
+tickets whose blocker has been verified as resolved. These actions do not need per-PR
+approval. The team's
 routine action is to add required PR labels after receiving the report.
 
 If evidence is ambiguous, no safe fix is known, or the configured scope needs to
