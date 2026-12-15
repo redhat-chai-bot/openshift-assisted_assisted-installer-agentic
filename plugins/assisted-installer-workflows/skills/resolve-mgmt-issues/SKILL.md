@@ -165,10 +165,11 @@ candidates, approved
 issue-to-outcome mappings, and per-issue outcomes; optionally save to the
 requested local path. Include issue links, proposed and approved outcomes,
 explicit declines, confirmed Jira assignees, statuses and labels, skills used,
-changes/artifacts, PR links, validation evidence, closure rationale and comment
-confirmation, and blockers or pending approvals. Mark explicit work declines as
-`explicitly_declined`, distinguish them from `not_approved`, and report the
-verified label change. Distinguish a produced fix from Jira closure.
+changes/artifacts, PR links, validation evidence, post-merge status transition
+results for implementations (target status and verification), closure rationale
+and comment confirmation, and blockers or pending approvals. Mark explicit work
+declines as `explicitly_declined`, distinguish them from `not_approved`, and
+report the verified label change. Distinguish a produced fix from Jira closure.
 
 - `empty`: all executed searches completed and found no matches.
 - `awaiting_approval`: an outcome choice or approval is pending; retain completed
@@ -176,15 +177,20 @@ verified label change. Distinguish a produced fix from Jira closure.
 - `declined`: no presented issue outcome was approved, and any explicit work
   declines were relabeled successfully. If no work was explicitly declined, no
   label change is required. Report all decline and label-update results.
-- `complete`: every approved implementation has been validated, with a PR opened
-  and passing CI on its latest revision; every approved closure has its assignee,
+- `complete`: every approved implementation has been validated, its attached PR
+  has merged, and its issue has been transitioned out of a status indicating
+  in-progress dev work per the [implementation flow](references/implementation-flow.md)
+  mapping and verified; every approved closure has its assignee,
   closed status, and explanatory comment verified; and every explicit decline
   has its `ai-triage-*` labels replaced with `ai-triage-skip`. No work or
   decision is pending. Pending, failed, or unverified CI does not qualify as
-  complete.
+  complete, nor does a merged PR whose issue still sits in an in-progress
+  dev-work status.
 - `partial`: at least one approved outcome or explicit decline reached a
   verified result and another did not, or a changed outcome was declined and no
-  user decision is pending.
+  user decision is pending. An approved implementation whose PR has not yet
+  merged also belongs here, with the post-merge transition reported as pending
+  and its named target status.
 - `blocked`: invalid input, incomplete retrieval, no rankable candidates, or
   required prerequisites/remote operations prevented every approved outcome or
   explicit decline from reaching a verified result. If no work outcome was

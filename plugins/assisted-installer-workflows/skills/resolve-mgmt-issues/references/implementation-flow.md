@@ -12,10 +12,12 @@ approval.
 
 Verify that the issue-to-outcome record explicitly approves `implement`. This
 approval authorizes assigning the issue to the approving user's Jira account,
-transitioning it to `In Progress`, implementing the approved scope, and opening a
-PR under existing session permissions. It does not authorize merging or
-deployment. If the requested fix has materially changed since approval, present
-the changed scope and obtain renewed implementation approval before proceeding.
+transitioning it to `In Progress`, implementing the approved scope, opening a
+PR under existing session permissions, and — once the attached PR merges —
+transitioning the issue to the post-merge status defined below. It does not
+authorize merging or deployment. If the requested fix has materially changed
+since approval, present the changed scope and obtain renewed implementation
+approval before proceeding.
 A pending decision returns `awaiting_approval`; do not treat silence as consent.
 
 Before invoking the external SDLC skill, assign the issue to the approving user's
@@ -47,5 +49,52 @@ skill or implement its procedure yourself.
 Wait for results; invocation alone is not success. Preserve partial work,
 continue independent approved issues, and stop work dependent on failed
 prerequisites. Do not automatically retry invocations, replace candidates, or
-poll for more work. Return the per-issue outcome to the base workflow for its
-aggregate report.
+poll for more work.
+
+## Transition out of dev-work status once the PR merges (final step)
+
+The final step of the implementation flow is to move the issue out of a status
+that indicates in-progress development work, once the PR attached to the issue
+merges. Until this step has run, the issue is not resolved.
+
+Implementation approval authorizes this transition. It does not authorize
+merging the PR; merging remains the user's or the SDLC skill's separate
+decision, and the PR must not be merged under this approval.
+
+When the attached PR is confirmed merged — through the SDLC skill result, the
+PR provider, or the user — transition the issue using a valid Jira transition
+available for its issue type. If the issue is already in the target status,
+verify and retain it rather than attempting a redundant transition. Do not
+guess the transition: if no valid transition to the target status exists, or
+the transition fails, report the issue as `blocked` and disclose the failure;
+do not leave the gap unreported. Verify the issue's status after the
+transition and include the PR link, merge state, target status, and
+verification in the per-issue report.
+
+The MGMT project configures different workflows per issue type, and `ON_QA`
+exists only for some of them. Use this mapping when choosing the target
+status:
+
+| Issue type | Post-merge status |
+| --- | --- |
+| Bug | `ON_QA` |
+| Weakness | `ON_QA` |
+| Vulnerability | `ON_QA` |
+| Epic | `Dev Complete` |
+| Task, Sub-task, Story, Risk, Spike | `Closed` |
+
+`Dev Complete` ("Development has completed and now awaits validation") is the
+Epic analog of `ON_QA`. The remaining types have no `ON_QA`- or
+`Dev Complete`-equivalent status; their workflows contain only `To Do`,
+`In Progress`, `Code Review`, `Review`, and `Closed`, so `Closed` is the only
+status that does not indicate in-progress dev work.
+
+If the PR has not merged yet when the flow reaches this step, do not merge
+it. Report the post-merge transition as pending with its named target status;
+the issue remains unresolved until this step runs. When the user later
+confirms the merge, or the workflow is next invoked for the issue, perform and
+verify the transition before reporting it complete. Never report an
+implementation `complete` while its merged PR's issue remains in a status
+indicating in-progress dev work.
+
+Return the per-issue outcome to the base workflow for its aggregate report.
