@@ -12,13 +12,23 @@ approval.
 
 Verify that the issue-to-outcome record explicitly approves `implement`. This
 approval authorizes assigning the issue to the approving user's Jira account,
-transitioning it to `In Progress`, implementing the approved scope, opening a
-PR under existing session permissions, and — once the attached PR merges —
-transitioning the issue to the post-merge status defined below. It does not
-authorize merging or deployment. If the requested fix has materially changed
-since approval, present the changed scope and obtain renewed implementation
-approval before proceeding.
+transitioning it to `In Progress`, implementing the approved scope on the
+repository's default branch, opening a PR under existing session permissions,
+invoking an external backport skill and opening backport PR(s) when the
+issue's Affects versions field specifies release branches, and — once the
+master PR and every required backport PR have merged — transitioning the
+issue to the post-merge status defined below. It does not authorize merging
+any PR, and it does not authorize deployment. If the requested fix has
+materially changed since approval, present the changed scope and obtain
+renewed implementation approval before proceeding.
 A pending decision returns `awaiting_approval`; do not treat silence as consent.
+
+Read the issue's Affects versions field (`versions`) at refresh time and
+record the affected versions; they decide whether a backport is required and
+onto which branch(es). Fixes are always made on the repository's default
+branch first; a card that names a specific version additionally requires a
+backport to that version, and the issue is not resolved until the master PR
+and every required backport PR have merged.
 
 Before invoking the external SDLC skill, assign the issue to the approving user's
 Jira account and transition it to `In Progress`. Do not guess the approver's Jira
@@ -35,6 +45,8 @@ the issue key/URL, current context, repository, approved scope, authorization,
 and constraints. Require it to:
 
 - Follow repository instructions and isolate changes per issue.
+- Base the fix on the repository's default branch, not on a release branch;
+  the master/main fix always lands first.
 - Implement the approved fix and validate it.
 - Open a PR and verify passing CI on the latest PR revision before reporting
   completion.
@@ -51,25 +63,76 @@ continue independent approved issues, and stop work dependent on failed
 prerequisites. Do not automatically retry invocations, replace candidates, or
 poll for more work.
 
-## Transition out of dev-work status once the PR merges (final step)
+## Backport to release branches (when Affects versions specifies versions)
+
+If the issue's Affects versions field is empty, or no affected version maps
+to a release branch, skip this section and note that no backport is required.
+
+Otherwise, once the master PR is confirmed merged — through the SDLC skill
+result, the PR provider, or the user — the fix must be backported to the
+release branch for each affected version, and the backport PRs must merge
+before the final step can run. The master PR is never the only PR in that
+case, and the backport cannot start before the master PR merges.
+
+Derive the release branch for each affected version from the repository's
+release-branching convention (for assisted-installer components, an
+`ACM 2.17.x` or `AI 2.17.x` version maps to `release-ocm-2.17` or `backplane-2.17`). If the branch
+for an affected version cannot be determined unambiguously, or an affected
+version has no corresponding release branch, stop and ask the user to name the
+branch — do not guess, and do not silently skip the backport. If the affected
+version names the stream under development on the default branch, no backport
+is required for it; say so explicitly in the report.
+
+Load and invoke an external backport skill using its public contract, in the
+same way the SDLC skill is delegated. Discover appropriate external backport
+skills through the host, honoring any caller-named skill; ask the user to
+choose if multiple fit. If the required backport skill is unavailable, report
+the issue as `blocked` and disclose that the master PR merged but the
+backport is pending; do not substitute a named skill or implement the
+backport procedure yourself. Pass the issue key/URL, current context,
+repository, the merged master PR and its commit shas, the target branch(es)
+derived from Affects versions, and the authorization and constraints. Require
+it to:
+
+- Cherry-pick or forward-port the master change onto each target release
+  branch, keeping original authorship; open one backport PR per target
+  branch.
+- Follow repository instructions; resolve conflicts minimally and conservatively.
+- Regenerate vendor directories, lockfiles, and sums with the project's own
+  commands; never by hand; never drop or weaken a test.
+- Run the checks the repository defines, fix only what the backport
+  introduced, and verify passing CI on the latest backport revision of each
+  PR before reporting completion; inspect CI failures, resolve them within
+  the approved scope, and recheck CI after fixes; report blockers it cannot
+  resolve.
+
+Require the backport PR link(s) in its results. A `complete` status is
+sufficient confirmation of passing CI. Wait for results; invocation alone is
+not success. Implementation approval authorizes opening backport PRs, not
+merging them; merging remains the user's or the skill's separate decision.
+
+## Transition out of dev-work status once the PRs merge (final step)
 
 The final step of the implementation flow is to move the issue out of a status
-that indicates in-progress development work, once the PR attached to the issue
-merges. Until this step has run, the issue is not resolved.
+that indicates in-progress development work, once every PR produced by this
+flow has merged — the master PR and, when Affects versions specified release
+branches, every backport PR. Until this step has run, the issue is not
+resolved.
 
 Implementation approval authorizes this transition. It does not authorize
-merging the PR; merging remains the user's or the SDLC skill's separate
-decision, and the PR must not be merged under this approval.
+merging any PR; merging remains the user's or the skills' separate decision,
+and no PR may be merged under this approval.
 
-When the attached PR is confirmed merged — through the SDLC skill result, the
-PR provider, or the user — transition the issue using a valid Jira transition
-available for its issue type. If the issue is already in the target status,
-verify and retain it rather than attempting a redundant transition. Do not
+When every PR produced by this flow is confirmed merged — through the SDLC
+and backport skills' results, the PR provider, or the user — transition the
+issue using a valid Jira transition available for its issue type. If the
+issue is already in the target status, verify and retain it rather than
+attempting a redundant transition. Do not
 guess the transition: if no valid transition to the target status exists, or
 the transition fails, report the issue as `blocked` and disclose the failure;
 do not leave the gap unreported. Verify the issue's status after the
-transition and include the PR link, merge state, target status, and
-verification in the per-issue report.
+transition and include every PR link, each merge state, the target status,
+and the verification in the per-issue report.
 
 The MGMT project configures different workflows per issue type, and `ON_QA`
 exists only for some of them. Use this mapping when choosing the target
@@ -89,12 +152,13 @@ Epic analog of `ON_QA`. The remaining types have no `ON_QA`- or
 `In Progress`, `Code Review`, `Review`, and `Closed`, so `Closed` is the only
 status that does not indicate in-progress dev work.
 
-If the PR has not merged yet when the flow reaches this step, do not merge
-it. Report the post-merge transition as pending with its named target status;
-the issue remains unresolved until this step runs. When the user later
-confirms the merge, or the workflow is next invoked for the issue, perform and
-verify the transition before reporting it complete. Never report an
-implementation `complete` while its merged PR's issue remains in a status
-indicating in-progress dev work.
+If any PR produced by this flow has not merged yet when the flow reaches
+this step, do not merge it. Report the post-merge transition as pending with
+its named target status and the outstanding PR(s); the issue remains
+unresolved until this step runs. When the user later confirms the merge of
+the outstanding PR(s), or the workflow is next invoked for the issue, perform
+and verify the transition before reporting it complete. Never report an
+implementation `complete` while a merged PR's issue, or an issue with a
+merged master PR but unmerged backport PR(s), remains unresolved.
 
 Return the per-issue outcome to the base workflow for its aggregate report.

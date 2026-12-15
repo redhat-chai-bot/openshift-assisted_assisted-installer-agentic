@@ -1,6 +1,6 @@
 ---
 name: resolve-mgmt-issues
-description: Use when selecting high-confidence, low-complexity MGMT Jira bugs for user-approved resolution through external SDLC skills or workflows.
+description: Use when selecting high-confidence, low-complexity MGMT Jira bugs for user-approved resolution through external SDLC and backport skills.
 ---
 
 # Resolve MGMT Issues
@@ -12,7 +12,8 @@ to approve that specific outcome before taking action. The two possible work
 outcomes are:
 
 - **Implementation**: use the [implementation flow](references/implementation-flow.md)
-  when the issue remains eligible and its requested fix is relevant.
+  when the issue remains eligible and relevant. Fixes land on the default
+  branch first; Affects-versions releases get a backport before resolution.
 - **Close as no longer relevant**: use the [close flow](references/close-flow.md)
   when evidence supports that the issue/request is no longer relevant.
 
@@ -26,20 +27,22 @@ approval does not transfer between flows.
 
 ## Inputs and prerequisites
 
-- `N`: maximum candidates, default `3`; reject non-positive or non-integer input
-  before querying. This limits selection, not retrieval.
+- `N`: maximum candidates, default `3`; non-positive or non-integer input is
+  rejected before querying. This limits selection, not retrieval.
 - Optional: repository context, preferred external software development lifecycle
-  (SDLC) skill or workflow, and local report path.
+  (SDLC) skill or workflow, preferred external backport skill, and local report
+  path.
 - Require authenticated Jira search and issue retrieval through the invoker's
-  available capabilities. Implementation requires an external SDLC skill; its
-  absence does not block read-only selection. Approved closure requires Jira
-  capability to assign an issue, add a comment, and transition it to a closed
-  status. Applying an explicit decline requires Jira label-write capability.
-  Missing write capability does not block read-only selection.
+  available capabilities. Implementation requires an external SDLC skill (plus
+  an external backport skill when Affects versions resolves to release
+  branches); absence does not block read-only selection. Approved closure
+  requires Jira capability to assign, comment on, and transition an issue to a
+  closed status. Declines require Jira label-write capability. Missing write
+  capability does not block read-only selection.
 
 Own selection, outcome proposals, approval, sequencing, and aggregate reporting.
 Use existing triage labels; external SDLC skills own implementation and
-validation.
+validation, and external backport skills own release-branch backports.
 
 ## Retrieve and rank candidates
 
@@ -82,16 +85,17 @@ candidate list.
 ## Assess issues and propose outcomes
 
 Read the selected issues, relevant context, and current Jira state before
-presenting them. Discover appropriate external SDLC skills through the host,
-honoring any caller-named skill. Report missing prerequisites; ask the user to
-choose if multiple skills fit and repository guidance does not resolve the
-choice.
+presenting them. Discover appropriate external SDLC and backport skills
+through the host, honoring any caller-named skill. Report missing
+prerequisites; ask the user to choose if multiple skills fit and repository
+guidance does not resolve the choice.
 
 For each issue, propose one outcome:
 
 - **Implementation** if the issue still qualifies and the requested fix remains
-  relevant. State the requested scope, repository, and proposed SDLC skill or
-  blocker.
+  relevant. State the requested scope, repository, Affects versions, planned
+  backports (or that none are required), and the proposed SDLC skill (plus
+  backport skill, when required) or blocker.
 - **Close as no longer relevant** if the issue no longer qualifies or available
   context shows that the requested fix is outdated or irrelevant. State the
   specific qualification change or evidence and give a concrete closure
@@ -101,8 +105,10 @@ For each issue, propose one outcome:
   closure.
 
 Present a numbered table with issue links, requested fixes, complexity, Jira
-priority, repositories, proposed outcome and rationale, and proposed SDLC skills
-or blockers. Include match, exclusion, and selection counts; explain that
+priority, repositories, Affects versions and planned backports (or that none
+are required), proposed outcome and rationale,
+and proposed SDLC/backport skills or blockers. Include match, exclusion, and
+selection counts; explain that
 complexity takes precedence in the normal phase. Prioritized issues may lack
 complexity labels; report them as ungraded.
 
@@ -165,8 +171,9 @@ candidates, approved
 issue-to-outcome mappings, and per-issue outcomes; optionally save to the
 requested local path. Include issue links, proposed and approved outcomes,
 explicit declines, confirmed Jira assignees, statuses and labels, skills used,
-changes/artifacts, PR links, validation evidence, post-merge status transition
-results for implementations (target status and verification), closure rationale
+changes/artifacts, master and backport PR links and their merge states,
+validation evidence, post-merge transition results (target status and
+verification), closure rationale
 and comment confirmation, and blockers or pending approvals. Mark explicit work
 declines as `explicitly_declined`, distinguish them from `not_approved`, and
 report the verified label change. Distinguish a produced fix from Jira closure.
@@ -177,20 +184,21 @@ report the verified label change. Distinguish a produced fix from Jira closure.
 - `declined`: no presented issue outcome was approved, and any explicit work
   declines were relabeled successfully. If no work was explicitly declined, no
   label change is required. Report all decline and label-update results.
-- `complete`: every approved implementation has been validated, its attached PR
-  has merged, and its issue has been transitioned out of a status indicating
+- `complete`: every approved implementation has been validated, its master PR
+  has merged, every backport PR required by its Affects versions has merged,
+  and its issue has been transitioned out of a status indicating
   in-progress dev work per the [implementation flow](references/implementation-flow.md)
   mapping and verified; every approved closure has its assignee,
   closed status, and explanatory comment verified; and every explicit decline
   has its `ai-triage-*` labels replaced with `ai-triage-skip`. No work or
   decision is pending. Pending, failed, or unverified CI does not qualify as
-  complete, nor does a merged PR whose issue still sits in an in-progress
-  dev-work status.
+  complete, nor does a merged master PR whose issue still sits in an
+  in-progress dev-work status, nor unmerged backport PR(s).
 - `partial`: at least one approved outcome or explicit decline reached a
   verified result and another did not, or a changed outcome was declined and no
-  user decision is pending. An approved implementation whose PR has not yet
-  merged also belongs here, with the post-merge transition reported as pending
-  and its named target status.
+  user decision is pending. An implementation whose master or backport PR has
+  not merged belongs here too, with outstanding PR(s) and the pending
+  transition reported with its named target status.
 - `blocked`: invalid input, incomplete retrieval, no rankable candidates, or
   required prerequisites/remote operations prevented every approved outcome or
   explicit decline from reaching a verified result. If no work outcome was
