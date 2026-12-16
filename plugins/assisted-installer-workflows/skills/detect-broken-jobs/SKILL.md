@@ -29,8 +29,9 @@ selection, sequencing, and aggregate results.
 
 Read-only aside from optional local report writes. Do not create, update, or
 propose Jira tickets, and do not invoke `prow-job-jira-ticket-creation`. Ticket
-filing is a separate user-initiated call after the user reviews this skill's
-output.
+filing is a later, separate call by a separately authorized caller (for
+example `remediate-ci` under its host grant, or a user request); this skill
+never files tickets and never hands off automatically.
 
 ## Procedure
 

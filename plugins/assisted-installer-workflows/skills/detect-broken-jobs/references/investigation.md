@@ -18,7 +18,7 @@ For each prioritized job (longest streak first):
 4. Compare related jobs and identify configuration differentiators.
 5. Produce root cause, evidence, severity (Low/Medium/High), layer
    (Infrastructure / Test / Product), suggested fixes, and whether the job is
-   suitable for a later user-initiated ticket (`suitable_for_ticket`).
+   suitable for a later, separately authorized ticket call (`suitable_for_ticket`).
 
 ## CI infrastructure skip rule
 
@@ -28,7 +28,7 @@ pool exhaustion, build-pod init hung) with no underlying product or test
 issue. Verify by checking runs before the streak for a different root cause.
 If evidence is insufficient to decide, keep investigating rather than marking
 unsuitable. This skill never files tickets; the flag only guides a later
-separate `prow-job-jira-ticket-creation` call if the user requests one.
+separate, independently authorized `prow-job-jira-ticket-creation` call.
 
 ## Duration signatures
 
