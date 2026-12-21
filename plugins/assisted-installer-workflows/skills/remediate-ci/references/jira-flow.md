@@ -115,8 +115,19 @@ Hit classification:
   twin-only hit without corroboration is ambiguous — blocked, reported as
   a human-action row, no create, no reuse, no suppression of the
   candidate.
+- A hit matching only the root-cause-keyword search, with no job-name or
+  twin-name match, is promoted to a **root-cause-confirmed match** when a
+  read-back of the matched card confirms that its documented root cause
+  substantively matches the current finding's root cause. The read-back
+  must compare structured root-cause fields — failure layer, error
+  signature, affected OCP version, and affected step — not prose
+  similarity alone. A root-cause-confirmed match is treated the same as a
+  job-name confirmed match for dedup purposes: reuse the card, do not
+  create a duplicate. If the structured fields cannot be parsed or
+  compared, the hit remains ambiguous.
 - A hit matching only the root-cause-keyword search, or no searched name,
-  is ambiguous — blocked, never confirmed reuse.
+  that does not pass the root-cause-confirmed read-back above is
+  ambiguous — blocked, never confirmed reuse.
 - The same card confirmed via two constituent-name searches unions to one
   confirmed match — reuse, not two matches.
 - Two distinct confirmed matching cards for one group: blocked, a

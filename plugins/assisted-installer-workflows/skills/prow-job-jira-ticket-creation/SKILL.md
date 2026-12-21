@@ -91,6 +91,16 @@ of `text ~` fragments; a malformed or ambiguous pre-check result is
 prescribed component and label exist in MGMT before relying on exact values; if
 either is missing, stop and report `blocked` with the mismatch.
 
+When a hit comes from the root-cause-keyword search only (no job-name
+match), read back the matched issue and compare the current finding's root
+cause analysis against the issue's documented root cause. Compare structured
+fields — failure signature, error pattern, affected component/version, and
+affected step — not prose similarity alone. When the root cause demonstrably
+matches, propose reuse of the existing issue instead of creating a duplicate:
+in interactive mode, present the match and obtain approval; in grant mode,
+confirm the match and skip the create. If the structured fields cannot be
+parsed or compared, treat the hit as ambiguous and do not confirm reuse.
+
 If a matching open issue exists, propose updating it instead of creating a
 duplicate; in interactive mode obtain approval for that update, and in grant
 mode apply only what the grant authorizes.
