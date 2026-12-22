@@ -77,13 +77,48 @@ File a Jira task when:
 
 ## Pre-Check: search for existing issues
 
-Before creating a new ticket, search for existing issues. Exclude terminal
-statuses with `statusCategory = Done` semantics (`statusCategory != Done`):
+Before creating a new ticket, search for existing *open* issues that may
+already track the same root cause — even if they were filed for a different
+job name, a different repository, or a different branch/version. The same
+underlying failure (e.g. a component crash, resource exhaustion, payload
+regression) often surfaces across multiple jobs and branches.
 
-- `project = MGMT AND text ~ "<job-name>" AND statusCategory != Done`
-- `project = MGMT AND text ~ "<root-cause-keyword>" AND statusCategory != Done`
+Only search open tickets. Exclude issues with `statusCategory = Done`
+(`statusCategory != Done` in JQL). If a previously closed
+ticket tracked the same root cause but the issue has recurred, a new ticket
+is warranted — do not attempt to reopen old tickets or search through closed
+ones.
 
-`text ~` is a fuzzy heuristic; job-name tokens can match unrelated issues.
+### Search queries
+
+Run the following queries, all with `statusCategory != Done`:
+
+1. **Job-name search** (exact Prow job match):
+   `project = MGMT AND text ~ "<job-name>" AND statusCategory != Done`
+
+2. **Test-name search** (the `-as:` identifier from the ci-operator config
+   in `ci-operator/config/openshift/assisted-*`):
+   `project = MGMT AND text ~ "<test-name>" AND statusCategory != Done`
+   Tests can be shared across repositories (e.g. the same test definition
+   used by assisted-service and assisted-installer). The `-as:` test name
+   stays the same across repos, so this catches duplicates where the same
+   test fails under different Prow job names.
+
+3. **Root-cause keyword search** (broader, across all MGMT):
+   `project = MGMT AND text ~ "<root-cause-keyword>" AND statusCategory != Done`
+   Extract 2–3 keyword variants from the debugger's root-cause analysis:
+   - The failing *component* name (e.g. `CVO`, `image-registry`, `metal3`)
+   - The *error category* (e.g. `timeout`, `Insufficient memory`, `crashloop`)
+   Run a separate query for each keyword variant.
+
+4. **Label-scoped component search** (all open Assisted-Installer CI Prow
+   tickets with the same affected component):
+   `project = MGMT AND labels = "Assisted-Installer-CI-Prow" AND text ~ "<affected-component>" AND statusCategory != Done`
+   This catches tickets filed for different jobs or branches that share the
+   same failing component. Use the component identified in the root-cause
+   analysis (e.g. `CVO`, `image-registry`), not the job name.
+
+`text ~` is a fuzzy heuristic; tokens can match unrelated issues.
 Treat hits as candidates to review, not automatic duplicates. Interpolate
 values into the JQL escaped or sanitized, or match exact identifiers instead
 of `text ~` fragments; a malformed or ambiguous pre-check result is
@@ -91,15 +126,55 @@ of `text ~` fragments; a malformed or ambiguous pre-check result is
 prescribed component and label exist in MGMT before relying on exact values; if
 either is missing, stop and report `blocked` with the mismatch.
 
-When a hit comes from the root-cause-keyword search only (no job-name
-match), read back the matched issue and compare the current finding's root
-cause analysis against the issue's documented root cause. Compare structured
-fields — failure signature, error pattern, affected component/version, and
-affected step — not prose similarity alone. When the root cause demonstrably
-matches, propose reuse of the existing issue instead of creating a duplicate:
-in interactive mode, present the match and obtain approval; in grant mode,
-confirm the match and skip the create. If the structured fields cannot be
-parsed or compared, treat the hit as ambiguous and do not confirm reuse.
+### Root-cause comparison
+
+For every candidate hit — regardless of which query found it — read the
+full issue description. If it contains a **Root cause** section (as produced
+by the `assisted-installer-prow-job-debugger` skill), use the following
+fields from that section as the comparison basis:
+
+- **Failing component** (e.g. CVO, image-registry, metal3-baremetal-operator)
+- **Underlying condition** (e.g. resource exhaustion, timeout, crashloop,
+  scheduling failure, payload regression)
+- **Layer** (Infrastructure / Test / Product)
+
+Two findings share the same root cause when they point to the *same failing
+component* and the *same underlying condition* — even if the job names,
+repositories, branch/version, step names, or exact error messages differ.
+For example:
+
+- "CVO timeout during installation" and "ClusterVersion fails during
+  finalization" → same root cause (CVO, timeout/failure)
+- "image-registry pod cannot schedule: Insufficient memory" and "fails in
+  ofcir-image-registry-setup: Insufficient memory" → same root cause
+  (image-registry, resource exhaustion)
+
+Do **not** require identical error message text. The root cause is defined
+by *what component failed* and *why*, not *how the error was reported*.
+
+### Disposition
+
+When the root cause demonstrably matches an existing open issue:
+
+- Propose reuse of the existing issue instead of creating a duplicate.
+- In interactive mode, present the match and obtain approval.
+- In grant mode, confirm the match and skip the create.
+- Add the current job name and Prow URL as a comment or remote link on the
+  existing ticket, so the cross-job/cross-branch scope is tracked.
+
+When the root cause is *plausibly* related but not a definitive match
+(e.g. same component but different failure mode, or same error but
+different component):
+
+- Create the new ticket, but immediately link it to the candidate with a
+  `Related` issue link.
+- Add a note in the description: "Potentially related to MGMT-XXXXX —
+  verify if this is a duplicate."
+- In interactive mode, flag the potential relationship for the user.
+
+If the structured fields in the existing issue's description cannot be
+parsed or compared, treat the hit as ambiguous — create the ticket but add
+the `Related` link as above.
 
 If a matching open issue exists, propose updating it instead of creating a
 duplicate; in interactive mode obtain approval for that update, and in grant
